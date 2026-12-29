@@ -20,6 +20,7 @@ import {
   WeightUnit,
 } from '../types';
 import { useIronPulse } from '../hooks/useIronPulseStore';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   calculateDailyTargets,
   cmToFtIn,
@@ -68,6 +69,7 @@ const TONES: { id: ReminderTone; label: string; sample: string }[] = [
 
 export const OnboardingPage: React.FC = () => {
   const { completeOnboarding, loadDemoData, state } = useIronPulse();
+  const [confirmDemoOpen, setConfirmDemoOpen] = useState(false);
   const [step, setStep] = useState(0);
 
   const [name, setName] = useState(state.profile.name || '');
@@ -147,7 +149,18 @@ export const OnboardingPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={loadDemoData}
+              onClick={() => {
+                const hasData =
+                  state.workouts.length > 0 ||
+                  state.meals.length > 0 ||
+                  Object.keys(state.waterByDate ?? {}).length > 0 ||
+                  Object.keys(state.stepsByDate ?? {}).length > 0 ||
+                  Object.keys(state.manualCheckInByDate ?? {}).length > 0 ||
+                  Object.keys(state.wearableByDate ?? {}).length > 0 ||
+                  (state.routines ?? []).some((r) => r.id.startsWith('custom-'));
+                if (hasData) setConfirmDemoOpen(true);
+                else loadDemoData();
+              }}
               className="pressable px-3 py-1.5 rounded-xl bg-[#141417] border border-white/[0.1] hover:border-[#38BDF8]/50 text-xs font-semibold text-[#38BDF8]"
             >
               Load Demo Data
@@ -524,6 +537,17 @@ export const OnboardingPage: React.FC = () => {
           </button>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmDemoOpen}
+        title="Replace your data with demo data?"
+        description="Loading demo data will overwrite your current workouts, meals, and logs."
+        confirmLabel="Load Demo Data"
+        onConfirm={() => {
+          loadDemoData();
+          setConfirmDemoOpen(false);
+        }}
+        onCancel={() => setConfirmDemoOpen(false)}
+      />
     </div>
   );
 };

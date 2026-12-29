@@ -231,7 +231,15 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (profileData: Omit<UserProfile, 'targets' | 'onboardingCompleted' | 'createdAt'>) => {
       setState((prev) => {
         // If user is re-running onboarding while keeping their existing real history, preserve it
-        if (prev.workouts.length > 0 || prev.meals.length > 0) {
+        if (
+            prev.workouts.length > 0 ||
+            prev.meals.length > 0 ||
+            Object.keys(prev.waterByDate ?? {}).length > 0 ||
+            Object.keys(prev.stepsByDate ?? {}).length > 0 ||
+            Object.keys(prev.manualCheckInByDate ?? {}).length > 0 ||
+            Object.keys(prev.wearableByDate ?? {}).length > 0 ||
+            (prev.routines ?? []).some((r) => r.id.startsWith('custom-'))
+          ) {
           const targets = calculateDailyTargets({
             weightKg: profileData.weightKg,
             heightCm: profileData.heightCm,
