@@ -550,7 +550,7 @@ export const WorkoutPage: React.FC = () => {
         {/* Add / Swap Exercise Picker Modal */}
         {pickerMode && (
           <div
-            className="fixed inset-0 z-[78] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-[78] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-area-sheet"
             onClick={() => setPickerMode(null)}
           >
             <div
@@ -794,7 +794,7 @@ export const WorkoutPage: React.FC = () => {
       {/* Custom Routine Builder Modal */}
       {builderOpen && (
         <div
-          className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-area-sheet"
           onClick={() => setBuilderOpen(false)}
         >
           <div

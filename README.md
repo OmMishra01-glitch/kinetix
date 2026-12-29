@@ -56,6 +56,24 @@ npm run build
 npm test
 ```
 
+## Native iOS and Android apps
+
+Capacitor wraps the Vite production build in native projects. Mobile commands require Node.js 24+. Install Android Studio with the Android SDK to build Android, or Xcode on macOS to build iOS. Capacitor 9 removed the legacy `bundledWebRuntime` option and does not bundle a separate web runtime.
+
+```sh
+npm run mobile
+npm run mobile:android
+npm run mobile:ios
+```
+
+`npm run mobile` builds and syncs the web app. The platform commands then open the native project in Android Studio or Xcode. To open the IDEs directly, run `npx cap open android` or `npx cap open ios`.
+
+The 1024 × 1024 vector icon source is `resources/icon.svg`, adapted from `public/favicon.svg`. Regenerate the native iOS and Android icons and splash assets with:
+
+```sh
+npx capacitor-assets generate --assetPath resources --iconBackgroundColor '#C8F558' --splashBackgroundColor '#0A0A0B' --android --ios
+```
+
 Live Gemini food scanning requires a Gemini API key configured in Recovery & Settings and an internet connection. The key is stored in browser `localStorage` and is not encrypted; use it only on a trusted device. Other logging and saved data remain available locally.
 
 ## Project structure

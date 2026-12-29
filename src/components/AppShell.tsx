@@ -147,7 +147,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 pb-24 lg:pb-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+        <div className="max-w-5xl mx-auto safe-area-main">
           {corruptionWarning && (
             <div
               role="alert"
@@ -188,7 +188,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Mobile Persistent Bottom Tab Bar */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0F0F13]/92 backdrop-blur-xl border-t border-white/[0.08] pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0F0F13]/92 backdrop-blur-xl border-t border-white/[0.08] pb-safe safe-area-nav"
         aria-label="Primary Navigation"
       >
         <div className="grid grid-cols-5 px-2 pt-2">

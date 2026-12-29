@@ -43,7 +43,7 @@ export const PlateCalculatorModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-area-sheet"
       onClick={closePlateCalc}
     >
       <div

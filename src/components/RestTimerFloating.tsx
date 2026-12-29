@@ -12,7 +12,7 @@ export const RestTimerFloating: React.FC = () => {
   const pct = restTimer.totalSec > 0 ? (restTimer.remainingSec / restTimer.totalSec) * 100 : 0;
 
   return (
-    <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto z-50 sm:w-80 animate-slide-up">
+    <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto z-50 sm:w-80 safe-area-floating animate-slide-up">
       <div
         className={`rounded-2xl p-3.5 bg-[#1E1E24]/95 backdrop-blur-xl border shadow-2xl shadow-black/60 ${
           restTimer.justCompleted
