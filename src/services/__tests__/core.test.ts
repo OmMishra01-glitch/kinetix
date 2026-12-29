@@ -290,6 +290,42 @@ describe('Backup Import Schema Validation', () => {
     expect(() => storageService.getImportCounts(JSON.stringify({}))).toThrow('Invalid');
   });
 
+  it.each([
+    { wearableByDate: [], manualCheckInByDate: 'invalid' },
+    { wearableByDate: 'invalid', manualCheckInByDate: 42 },
+    { wearableByDate: null, manualCheckInByDate: true },
+  ])('normalizes non-object date maps while importing', (invalidMaps) => {
+    const imported = storageService.importJson(
+      JSON.stringify({ ...createEmptyState(), ...invalidMaps })
+    );
+
+    expect(imported.wearableByDate).toEqual({});
+    expect(imported.manualCheckInByDate).toEqual({});
+  });
+
+  it('normalizes non-object date maps while loading persisted state', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () =>
+        JSON.stringify({
+          ...createEmptyState(),
+          wearableByDate: [],
+          manualCheckInByDate: 'invalid',
+        }),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    });
+
+    try {
+      const loaded = storageService.loadWithDiagnostics();
+
+      expect(loaded.corruptionWarning).toBeNull();
+      expect(loaded.state.wearableByDate).toEqual({});
+      expect(loaded.state.manualCheckInByDate).toEqual({});
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('preserves an existing Gemini API key when an exported backup has a blank key', () => {
     const existing = createEmptyState();
     existing.profile.geminiApiKey = 'existing-key';
@@ -353,6 +389,30 @@ describe('Backup Import Schema Validation', () => {
     expect(updated.activeWorkout).toEqual(existing.activeWorkout);
     expect(updated.routines).toEqual(existing.routines);
     expect(updated.profile.geminiApiKey).toBe('existing-key');
+  });
+
+  it('saves an API key provided during first-time onboarding', () => {
+    const firstTime = createEmptyState();
+    expect(firstTime.profile.geminiApiKey).toBe('');
+
+    const updated = completeOnboardingState(firstTime, {
+      name: 'New Athlete',
+      age: 25,
+      sex: 'male',
+      weightKg: 70,
+      weightUnit: 'kg',
+      heightCm: 175,
+      heightUnit: 'cm',
+      goal: 'hypertrophy',
+      activityLevel: 'moderate',
+      split: 'ppl',
+      reminderTone: 'hinglish_funny',
+      wearableEnabled: false,
+      defaultRestSec: 90,
+      geminiApiKey: 'first-time-key',
+    });
+
+    expect(updated.profile.geminiApiKey).toBe('first-time-key');
   });
 
   it('does not load or save demo data when storage saving is blocked', () => {

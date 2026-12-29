@@ -61,6 +61,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             </h3>
           </div>
           <button
+            type="button"
             onClick={onCancel}
             aria-label="Close dialog"
             className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-zinc-300"
@@ -73,12 +74,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
+            type="button"
             onClick={onCancel}
             className="pressable px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-sm font-semibold text-zinc-200"
           >
             {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             className={`pressable px-4 py-2.5 rounded-xl text-sm font-bold ${
               destructive

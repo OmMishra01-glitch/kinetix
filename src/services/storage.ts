@@ -63,11 +63,11 @@ export function createEmptyState(
   };
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function isValidStateShape(c: unknown): c is AppState {
-  if (!isObj(c) || !isObj(c.profile) || !isObj(c.profile.targets)) return false;
+  if (!isPlainObject(c) || !isPlainObject(c.profile) || !isPlainObject(c.profile.targets)) return false;
   const targets = c.profile.targets as Record<string, unknown>;
   return (
     typeof c.profile.goal === 'string' &&
@@ -76,8 +76,8 @@ function isValidStateShape(c: unknown): c is AppState {
       (k) => typeof targets[k] === 'number' && Number.isFinite(targets[k])
     ) &&
     [c.routines, c.workouts, c.meals].every(Array.isArray) &&
-    isObj(c.waterByDate) &&
-    isObj(c.stepsByDate)
+    isPlainObject(c.waterByDate) &&
+    isPlainObject(c.stepsByDate)
   );
 }
 
@@ -92,8 +92,10 @@ function parseImportJson(rawJson: string): AppState {
   }
   return {
     ...candidate,
-    wearableByDate: candidate.wearableByDate ?? {},
-    manualCheckInByDate: candidate.manualCheckInByDate ?? {},
+    wearableByDate: isPlainObject(candidate.wearableByDate) ? candidate.wearableByDate : {},
+    manualCheckInByDate: isPlainObject(candidate.manualCheckInByDate)
+      ? candidate.manualCheckInByDate
+      : {},
     notificationsEnabled: Boolean(candidate.notificationsEnabled),
   };
 }
@@ -127,8 +129,10 @@ export const storageService = {
       return {
         state: {
           ...parsed,
-          wearableByDate: parsed.wearableByDate ?? {},
-          manualCheckInByDate: parsed.manualCheckInByDate ?? {},
+          wearableByDate: isPlainObject(parsed.wearableByDate) ? parsed.wearableByDate : {},
+          manualCheckInByDate: isPlainObject(parsed.manualCheckInByDate)
+            ? parsed.manualCheckInByDate
+            : {},
           notificationsEnabled: Boolean(parsed.notificationsEnabled),
         },
         corruptionWarning: null,

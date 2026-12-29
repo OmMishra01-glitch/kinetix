@@ -4,6 +4,7 @@ import { IronPulseProvider, useIronPulse } from './hooks/useIronPulseStore';
 import { AppShell } from './components/AppShell';
 import { ToastContainer } from './components/ToastContainer';
 import { RestTimerFloating } from './components/RestTimerFloating';
+import { RouteErrorBoundary, RouteLoadingFallback } from './components/RouteErrorBoundary';
 
 const OnboardingPage = lazy(() =>
   import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage }))
@@ -29,14 +30,6 @@ const PlateCalculatorModal = lazy(() =>
   }))
 );
 
-const LoadingSkeleton: React.FC = () => (
-  <div role="status" aria-label="Loading page" className="space-y-4 animate-pulse">
-    <div className="h-8 w-48 rounded-xl bg-white/[0.08]" />
-    <div className="h-28 rounded-2xl bg-white/[0.06]" />
-    <div className="h-48 rounded-2xl bg-white/[0.06]" />
-  </div>
-);
-
 const IronPulseRouter: React.FC = () => {
   const { state, activeTab, corruptionWarning } = useIronPulse();
 
@@ -57,9 +50,11 @@ const IronPulseRouter: React.FC = () => {
     return (
       <>
         {warningBanner}
-        <Suspense fallback={<LoadingSkeleton />}>
-          <OnboardingPage />
-        </Suspense>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <OnboardingPage />
+          </Suspense>
+        </RouteErrorBoundary>
         <ToastContainer />
       </>
     );
@@ -67,18 +62,18 @@ const IronPulseRouter: React.FC = () => {
 
   return (
     <AppShell>
-      <Suspense fallback={<LoadingSkeleton />}>
-        {activeTab === 'today' && <TodayPage />}
-        {activeTab === 'workout' && <WorkoutPage />}
-        {activeTab === 'fuel' && <FuelPage />}
-        {activeTab === 'consistency' && <ConsistencyPage />}
-        {activeTab === 'recovery' && <RecoveryPage />}
-      </Suspense>
+      {activeTab === 'today' && <TodayPage />}
+      {activeTab === 'workout' && <WorkoutPage />}
+      {activeTab === 'fuel' && <FuelPage />}
+      {activeTab === 'consistency' && <ConsistencyPage />}
+      {activeTab === 'recovery' && <RecoveryPage />}
 
       <RestTimerFloating />
-      <Suspense fallback={null}>
-        <PlateCalculatorModal />
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={null}>
+          <PlateCalculatorModal />
+        </Suspense>
+      </RouteErrorBoundary>
       <ToastContainer />
     </AppShell>
   );

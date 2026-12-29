@@ -14,6 +14,7 @@ import {
 import { NavTab } from '../types';
 import { useIronPulse } from '../hooks/useIronPulseStore';
 import { BrandLogo } from './BrandLogo';
+import { RouteErrorBoundary, RouteLoadingFallback } from './RouteErrorBoundary';
 
 interface NavItem {
   id: NavTab;
@@ -179,7 +180,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             </div>
           )}
-          {children}
+          <RouteErrorBoundary key={activeTab}>
+            <React.Suspense fallback={<RouteLoadingFallback />}>{children}</React.Suspense>
+          </RouteErrorBoundary>
         </div>
       </main>
 
