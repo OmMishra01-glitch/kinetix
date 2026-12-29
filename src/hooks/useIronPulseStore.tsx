@@ -11,7 +11,7 @@ import {
   UserProfile,
   WorkoutRoutine,
 } from '../types';
-import { createEmptyState, storageService, type LoadStateResult } from '../services/storage';
+import { storageService, type LoadStateResult } from '../services/storage';
 import {
   buildHabitHistory,
   calculateDailyTargets,
@@ -229,53 +229,38 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   // Clean empty state for real users — NEVER seeds fake workouts, meals, or 100kg lifts!
-  const completeOnboarding = useCallback(
+    const completeOnboarding = useCallback(
     (profileData: Omit<UserProfile, 'targets' | 'onboardingCompleted' | 'createdAt'>) => {
       setState((prev) => {
-        // If user is re-running onboarding while keeping their existing real history, preserve it
-        if (
-            prev.workouts.length > 0 ||
-            prev.meals.length > 0 ||
-            Object.keys(prev.waterByDate ?? {}).length > 0 ||
-            Object.keys(prev.stepsByDate ?? {}).length > 0 ||
-            Object.keys(prev.manualCheckInByDate ?? {}).length > 0 ||
-            Object.keys(prev.wearableByDate ?? {}).length > 0 ||
-            (prev.routines ?? []).some((r) => r.id.startsWith('custom_'))
-          ) {
-          const targets = calculateDailyTargets({
-            weightKg: profileData.weightKg,
-            heightCm: profileData.heightCm,
-            age: profileData.age,
-            sex: profileData.sex,
-            goal: profileData.goal,
-            activityLevel: profileData.activityLevel,
-          });
-          return {
-            ...prev,
-            profile: {
-              ...prev.profile,
-              ...profileData,
-              targets,
-              onboardingCompleted: true,
-              createdAt: prev.profile.createdAt || getLocalDateKey(),
-            },
-          };
-        }
-
-        // Brand-new user gets a completely clean slate
-        return createEmptyState({
-          ...profileData,
-          onboardingCompleted: true,
-          createdAt: getLocalDateKey(),
+        const targets = calculateDailyTargets({
+          weightKg: profileData.weightKg,
+          heightCm: profileData.heightCm,
+          age: profileData.age,
+          sex: profileData.sex,
+          goal: profileData.goal,
+          activityLevel: profileData.activityLevel,
         });
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            ...profileData,
+            targets,
+            onboardingCompleted: true,
+            createdAt: prev.profile.createdAt || getLocalDateKey(),
+          },
+        };
       });
       setActiveTab('today');
       showToast(`Welcome, ${profileData.name}! Your clean profile is ready.`, 'success');
     },
     [setActiveTab, showToast]
   );
-
   const loadDemoData = useCallback(() => {
+    if (blockSavingRef.current) {
+      showToast('Auto-save is paused due to a storage backup issue. Resolve recovery first.', 'error');
+      return;
+    }
     const fresh = storageService.loadDemoData(true);
     setState(fresh);
     stopRestTimer();
@@ -302,7 +287,13 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const importBackupJson = useCallback(
     (rawJson: string) => {
       const imported = storageService.importJson(rawJson);
-      setState(imported);
+      setState((prev) => ({
+        ...imported,
+        profile: {
+          ...imported.profile,
+          geminiApiKey: imported.profile.geminiApiKey || prev.profile.geminiApiKey,
+        },
+      }));
       stopRestTimer();
       blockSavingRef.current = false;
     setCorruptionWarning(null);
