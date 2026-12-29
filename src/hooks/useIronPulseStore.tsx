@@ -52,7 +52,7 @@ export function completeOnboardingState(
       targets,
       onboardingCompleted: true,
       createdAt: prev.profile.createdAt || getLocalDateKey(),
-      geminiApiKey: prev.profile.geminiApiKey,
+      geminiApiKey: prev.profile.geminiApiKey || profileData.geminiApiKey,
     },
   };
 }
