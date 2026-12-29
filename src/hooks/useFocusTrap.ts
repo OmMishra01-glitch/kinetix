@@ -16,6 +16,11 @@ export function useFocusTrap(
 ) {
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -35,9 +40,9 @@ export function useFocusTrap(
     const raf = window.requestAnimationFrame(focusFirst);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) {
+      if (e.key === 'Escape' && onCloseRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -72,5 +77,5 @@ export function useFocusTrap(
         previouslyFocusedRef.current.focus();
       }
     };
-  }, [isOpen, containerRef, onClose]);
+  }, [isOpen, containerRef]);
 }

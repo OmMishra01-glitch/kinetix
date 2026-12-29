@@ -124,7 +124,6 @@ export const OnboardingPage: React.FC = () => {
       reminderTone,
       wearableEnabled,
       defaultRestSec: 90,
-      geminiApiKey: '',
     });
   };
 
@@ -151,13 +150,14 @@ export const OnboardingPage: React.FC = () => {
               type="button"
               onClick={() => {
                 const hasData =
+                  Boolean(state.activeWorkout) ||
                   state.workouts.length > 0 ||
                   state.meals.length > 0 ||
                   Object.keys(state.waterByDate ?? {}).length > 0 ||
                   Object.keys(state.stepsByDate ?? {}).length > 0 ||
                   Object.keys(state.manualCheckInByDate ?? {}).length > 0 ||
                   Object.keys(state.wearableByDate ?? {}).length > 0 ||
-                  (state.routines ?? []).some((r) => r.id.startsWith('custom-'));
+                  (state.routines ?? []).some((r) => r.id.startsWith('custom_'));
                 if (hasData) setConfirmDemoOpen(true);
                 else loadDemoData();
               }}

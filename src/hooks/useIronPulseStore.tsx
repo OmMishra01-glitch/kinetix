@@ -238,7 +238,7 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             Object.keys(prev.stepsByDate ?? {}).length > 0 ||
             Object.keys(prev.manualCheckInByDate ?? {}).length > 0 ||
             Object.keys(prev.wearableByDate ?? {}).length > 0 ||
-            (prev.routines ?? []).some((r) => r.id.startsWith('custom-'))
+            (prev.routines ?? []).some((r) => r.id.startsWith('custom_'))
           ) {
           const targets = calculateDailyTargets({
             weightKg: profileData.weightKg,
