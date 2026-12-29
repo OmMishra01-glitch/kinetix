@@ -13,15 +13,25 @@ import { ConsistencyPage } from './pages/ConsistencyPage';
 import { RecoveryPage } from './pages/RecoveryPage';
 
 const IronPulseRouter: React.FC = () => {
-  const { state, activeTab } = useIronPulse();
+  const { state, activeTab, corruptionWarning } = useIronPulse();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab, state.profile.onboardingCompleted]);
 
+  const warningBanner = corruptionWarning ? (
+    <div
+      role="alert"
+      className="w-full px-4 py-3 bg-amber-500/15 border-b border-amber-400/40 text-amber-200 text-xs sm:text-sm"
+    >
+      {corruptionWarning}
+    </div>
+  ) : null;
+
   if (!state.profile.onboardingCompleted) {
     return (
       <>
+        {warningBanner}
         <OnboardingPage />
         <ToastContainer />
       </>
@@ -29,7 +39,9 @@ const IronPulseRouter: React.FC = () => {
   }
 
   return (
-    <AppShell>
+    <>
+      {warningBanner}
+      <AppShell>
       {activeTab === 'today' && <TodayPage />}
       {activeTab === 'workout' && <WorkoutPage />}
       {activeTab === 'fuel' && <FuelPage />}
@@ -40,6 +52,7 @@ const IronPulseRouter: React.FC = () => {
       <PlateCalculatorModal />
       <ToastContainer />
     </AppShell>
+    </>
   );
 };
 

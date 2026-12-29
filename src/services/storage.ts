@@ -9,6 +9,7 @@ const CORRUPT_BACKUP_PREFIX = 'ironpulse_corrupt_backup_';
 export interface LoadStateResult {
   state: AppState;
   corruptionWarning: string | null;
+  blockSaving: boolean;
 }
 
 export function createEmptyState(
@@ -74,7 +75,7 @@ function isValidStateShape(candidate: unknown): candidate is AppState {
     }
   }
 
-  const targets = d.targets as Record<string, unknown> | null | undefined;
+  const targets = profile?.targets as Record<string, unknown> | null | undefined;
   if (targets != null) {
     const keys = ['calories', 'proteinG', 'carbsG', 'fatG'];
     if (
@@ -101,11 +102,12 @@ export const storageService = {
       return {
         state: createEmptyState(),
         corruptionWarning: 'Browser storage is unavailable. Changes will not persist across reloads.',
+        blockSaving: true,
       };
     }
 
     if (!raw) {
-      return { state: createEmptyState(), corruptionWarning: null };
+      return { state: createEmptyState(), corruptionWarning: null, blockSaving: false };
     }
 
     try {
@@ -121,18 +123,24 @@ export const storageService = {
           notificationsEnabled: Boolean(parsed.notificationsEnabled),
         },
         corruptionWarning: null,
+        blockSaving: false,
       };
     } catch (err) {
       const backupKey = `${CORRUPT_BACKUP_PREFIX}${Date.now()}`;
+      let backupSaved = false;
       try {
         localStorage.setItem(backupKey, raw);
+        backupSaved = true;
       } catch {
-        // Ignore quota errors while trying to preserve backup
+        // Backup write failed (quota/permissions) — block auto-save to protect original raw data
       }
-      console.error('[IronPulse Storage] Corrupted state backed up to:', backupKey, err);
+      console.error('[IronPulse Storage] Corrupted state detected. Backup saved:', backupSaved, backupKey, err);
       return {
         state: createEmptyState(),
-        corruptionWarning: `Saved data could not be loaded and was safely backed up to "${backupKey}" instead of being erased.`,
+        corruptionWarning: backupSaved
+          ? `Saved data could not be loaded and was safely backed up to "${backupKey}" instead of being erased.`
+          : 'Saved data could not be loaded and backup failed. Auto-save is paused so your original data is not overwritten.',
+        blockSaving: !backupSaved,
       };
     }
   },

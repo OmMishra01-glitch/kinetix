@@ -11,7 +11,7 @@ import {
   UserProfile,
   WorkoutRoutine,
 } from '../types';
-import { createEmptyState, storageService } from '../services/storage';
+import { createEmptyState, storageService, type LoadStateResult } from '../services/storage';
 import {
   buildHabitHistory,
   calculateDailyTargets,
@@ -88,7 +88,7 @@ interface IronPulseContextValue {
 const IronPulseContext = createContext<IronPulseContextValue | null>(null);
 
 export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initialLoadRef = useRef<{ state: AppState; corruptionWarning: string | null } | null>(null);
+  const initialLoadRef = useRef<LoadStateResult | null>(null);
   if (!initialLoadRef.current) {
     initialLoadRef.current = storageService.loadWithDiagnostics();
   }
@@ -97,6 +97,7 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [corruptionWarning, setCorruptionWarning] = useState<string | null>(
     () => initialLoadRef.current!.corruptionWarning
   );
+  const blockSavingRef = useRef<boolean>(Boolean(initialLoadRef.current?.blockSaving));
   const [activeTab, setActiveTabState] = useState<NavTab>(() => readTabFromHash());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
@@ -104,8 +105,9 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const { stopRestTimer } = useRestTimer();
 
-  // Persist every state change cleanly
+  // Persist every state change cleanly unless corruption backup failed
   useEffect(() => {
+    if (blockSavingRef.current) return;
     storageService.save(state);
   }, [state]);
 
@@ -302,7 +304,8 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const imported = storageService.importJson(rawJson);
       setState(imported);
       stopRestTimer();
-      setCorruptionWarning(null);
+      blockSavingRef.current = false;
+    setCorruptionWarning(null);
       showToast('Backup imported successfully!', 'success');
     },
     [showToast, stopRestTimer]
