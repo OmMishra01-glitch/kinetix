@@ -64,19 +64,28 @@ export function createEmptyState(
 
 function isValidStateShape(candidate: unknown): candidate is AppState {
   if (!candidate || typeof candidate !== 'object') return false;
-  const c = candidate as Partial<AppState>;
-  return Boolean(
-    c.profile &&
-      typeof c.profile === 'object' &&
-      c.profile.targets &&
-      Array.isArray(c.routines) &&
-      Array.isArray(c.workouts) &&
-      Array.isArray(c.meals) &&
-      c.waterByDate &&
-      typeof c.waterByDate === 'object' &&
-      c.stepsByDate &&
-      typeof c.stepsByDate === 'object'
-  );
+  const d = candidate as Record<string, unknown>;
+  if (!Array.isArray(d.workouts) || !Array.isArray(d.meals)) return false;
+
+  const profile = d.profile as Record<string, unknown> | null | undefined;
+  if (profile != null) {
+    if (typeof profile !== 'object' || typeof profile.goal !== 'string' || profile.goal.trim() === '') {
+      return false;
+    }
+  }
+
+  const targets = d.targets as Record<string, unknown> | null | undefined;
+  if (targets != null) {
+    const keys = ['calories', 'proteinG', 'carbsG', 'fatG'];
+    if (
+      typeof targets !== 'object' ||
+      !keys.every((k) => typeof targets[k] === 'number' && Number.isFinite(targets[k]))
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -154,16 +163,11 @@ export const storageService = {
   },
 
   exportJson(state: AppState): string {
-    return JSON.stringify(
-      {
-        app: 'ironpulse-ai',
-        schemaVersion: 1,
-        exportedAt: new Date().toISOString(),
-        state,
-      },
-      null,
-      2
-    );
+    const sanitized: AppState = {
+      ...state,
+      profile: state.profile ? { ...state.profile, geminiApiKey: '' } : state.profile,
+    };
+    return JSON.stringify(sanitized, null, 2);
   },
 
   importJson(rawJson: string): AppState {
