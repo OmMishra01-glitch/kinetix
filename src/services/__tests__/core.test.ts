@@ -9,7 +9,7 @@ import {
   getOffsetDateKey,
   OIL_FAT_DELTA_G,
 } from '../calculations';
-import { createEmptyState } from '../storage';
+import { createEmptyState, storageService } from '../storage';
 import { matchDemoPresetByHint } from '../aiFoodScanner';
 import { ScannedFoodItem } from '../../types';
 
@@ -227,5 +227,15 @@ describe('Demo Food Keyword Matcher Ordering', () => {
   it('matches "chole rice" cleanly', () => {
     const match = matchDemoPresetByHint('chole rice lunch');
     expect(match.label.toLowerCase()).toContain('chole');
+  });
+});
+
+describe('Backup Import Schema Validation', () => {
+  it.each([
+    { workouts: [], meals: [] },
+    { ...createEmptyState(), profile: null },
+    { ...createEmptyState(), waterByDate: undefined },
+  ])('rejects a broken backup', (bad) => {
+    expect(() => storageService.importJson(JSON.stringify(bad))).toThrow('Invalid');
   });
 });
