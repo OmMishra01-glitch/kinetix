@@ -31,6 +31,7 @@ Kinetix is an offline-first fitness tracker for strength training, nutrition, an
 - Dialogs use the shared `useFocusTrap` hook for keyboard navigation and Escape handling.
 - The reusable `<BrandLogo />` and `public/favicon.svg` use a custom geometric inline SVG mark.
 - Rest timer state and stable actions use separate contexts so timer ticks only update timer-state consumers.
+- Capacitor mobile layouts use `viewport-fit=cover` and safe-area insets for page content, bottom navigation, dialogs, sheets, and floating controls while preserving desktop spacing.
 
 ## Performance and quality
 
