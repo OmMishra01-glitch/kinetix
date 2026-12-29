@@ -1,0 +1,8 @@
+cd /Users/ommishra/.gemini/antigravity/scratch/ironpulse-ai
+git init -b main
+cat <<'EOF' > .gitignore
+node_modules/
+dist/
+.env
+.env.*
+ironpulse_review*.txt
