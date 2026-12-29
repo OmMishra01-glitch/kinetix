@@ -160,13 +160,16 @@ export async function analyzeFoodImage(params: {
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+  )}:generateContent`;
 
   let res: Response;
   try {
     res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': trimmedKey,
+      },
       body: JSON.stringify({
         contents: [
           {
@@ -234,15 +237,20 @@ export async function analyzeFoodImage(params: {
     );
   }
 
+  const toFinite = (val: unknown, fallback: number): number => {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
   const items: ScannedFoodItem[] = parsed.items.map((it) => ({
     item: String(it.item ?? 'Detected Item'),
-    estimated_weight_g: Math.max(1, Math.round(Number(it.estimated_weight_g ?? 100))),
+    estimated_weight_g: Math.max(1, Math.round(toFinite(it.estimated_weight_g, 100))),
     katori_or_unit: String(it.katori_or_unit ?? '1 serving'),
-    calories: Math.max(0, Math.round(Number(it.calories ?? 0))),
-    protein_g: Math.max(0, Math.round(Number(it.protein_g ?? 0))),
-    carbs_g: Math.max(0, Math.round(Number(it.carbs_g ?? 0))),
-    fat_g: Math.max(0, Math.round(Number(it.fat_g ?? 0))),
-    confidence: Math.min(0.99, Math.max(0.1, Number(it.confidence ?? 0.8))),
+    calories: Math.max(0, Math.round(toFinite(it.calories, 0))),
+    protein_g: Math.max(0, Math.round(toFinite(it.protein_g, 0))),
+    carbs_g: Math.max(0, Math.round(toFinite(it.carbs_g, 0))),
+    fat_g: Math.max(0, Math.round(toFinite(it.fat_g, 0))),
+    confidence: Math.min(0.99, Math.max(0.1, toFinite(it.confidence, 0.8))),
   }));
 
   const suggestedCategory = (
