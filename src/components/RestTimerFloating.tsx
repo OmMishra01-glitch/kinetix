@@ -1,10 +1,11 @@
 import React from 'react';
 import { BellRing, Plus, SkipForward, Timer, X } from 'lucide-react';
-import { useRestTimer } from '../hooks/useRestTimer';
+import { useRestTimerActions, useRestTimerState } from '../hooks/useRestTimer';
 import { formatDuration } from '../services/calculations';
 
 export const RestTimerFloating: React.FC = () => {
-  const { restTimer, adjustRestTimer, stopRestTimer, startRestTimer } = useRestTimer();
+  const restTimer = useRestTimerState();
+  const { adjustRestTimer, stopRestTimer, startRestTimer } = useRestTimerActions();
 
   if (!restTimer.active && !restTimer.justCompleted) return null;
 

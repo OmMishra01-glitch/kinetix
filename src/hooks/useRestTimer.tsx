@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { playRestCompleteChime } from '../services/notifications';
 
 export interface RestTimerState {
@@ -10,8 +18,7 @@ export interface RestTimerState {
   justCompleted: boolean;
 }
 
-interface RestTimerContextValue {
-  restTimer: RestTimerState;
+interface RestTimerActions {
   startRestTimer: (seconds: number, label?: string) => void;
   adjustRestTimer: (deltaSec: number) => void;
   stopRestTimer: () => void;
@@ -26,7 +33,8 @@ const IDLE_TIMER: RestTimerState = {
   justCompleted: false,
 };
 
-const RestTimerContext = createContext<RestTimerContextValue | null>(null);
+const RestTimerStateContext = createContext<RestTimerState | null>(null);
+const RestTimerActionsContext = createContext<RestTimerActions | null>(null);
 
 export const RestTimerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [restTimer, setRestTimer] = useState<RestTimerState>(IDLE_TIMER);
@@ -115,15 +123,26 @@ export const RestTimerProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setRestTimer(IDLE_TIMER);
   }, []);
 
+  const actions = useMemo(
+    () => ({ startRestTimer, adjustRestTimer, stopRestTimer }),
+    [startRestTimer, adjustRestTimer, stopRestTimer]
+  );
+
   return (
-    <RestTimerContext.Provider value={{ restTimer, startRestTimer, adjustRestTimer, stopRestTimer }}>
-      {children}
-    </RestTimerContext.Provider>
+    <RestTimerActionsContext.Provider value={actions}>
+      <RestTimerStateContext.Provider value={restTimer}>{children}</RestTimerStateContext.Provider>
+    </RestTimerActionsContext.Provider>
   );
 };
 
-export function useRestTimer() {
-  const ctx = useContext(RestTimerContext);
-  if (!ctx) throw new Error('useRestTimer must be used within RestTimerProvider');
+export function useRestTimerState() {
+  const ctx = useContext(RestTimerStateContext);
+  if (!ctx) throw new Error('useRestTimerState must be used within RestTimerProvider');
+  return ctx;
+}
+
+export function useRestTimerActions() {
+  const ctx = useContext(RestTimerActionsContext);
+  if (!ctx) throw new Error('useRestTimerActions must be used within RestTimerProvider');
   return ctx;
 }

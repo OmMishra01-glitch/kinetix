@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildHabitHistory,
   calculateDailyTargets,
@@ -12,6 +12,11 @@ import {
 import { createEmptyState, storageService } from '../storage';
 import { matchDemoPresetByHint } from '../aiFoodScanner';
 import { ScannedFoodItem } from '../../types';
+import {
+  completeOnboardingState,
+  loadDemoDataIfStorageIsSafe,
+  preserveExistingGeminiApiKey,
+} from '../../hooks/useIronPulseStore';
 
 describe('Mifflin-St Jeor BMR / TDEE / Macro Engine', () => {
   it('computes male hypertrophy targets accurately', () => {
@@ -237,5 +242,123 @@ describe('Backup Import Schema Validation', () => {
     { ...createEmptyState(), waterByDate: undefined },
   ])('rejects a broken backup', (bad) => {
     expect(() => storageService.importJson(JSON.stringify(bad))).toThrow('Invalid');
+  });
+
+  it('returns validated incoming workout and meal counts without importing', () => {
+    const backup = createEmptyState();
+    backup.workouts.push({
+      id: 'workout-1',
+      date: '2026-01-01',
+      routineId: 'routine-1',
+      routineName: 'Workout',
+      startedAt: '2026-01-01T08:00:00Z',
+      finishedAt: '2026-01-01T09:00:00Z',
+      durationSec: 3600,
+      totalVolumeKg: 0,
+      totalSets: 0,
+      exercises: [],
+    });
+    backup.meals.push({
+      id: 'meal-1',
+      date: '2026-01-01',
+      timestamp: '2026-01-01T12:00:00Z',
+      category: 'lunch',
+      name: 'Lunch',
+      items: [],
+      portionMultiplier: 1,
+      oilLevel: 'normal',
+      calories: 0,
+      proteinG: 0,
+      carbsG: 0,
+      fatG: 0,
+      source: 'manual',
+    });
+
+    const saveSpy = vi.spyOn(storageService, 'save').mockImplementation(() => {});
+    try {
+      expect(storageService.getImportCounts(JSON.stringify(backup))).toEqual({
+        workoutCount: 1,
+        mealCount: 1,
+      });
+      expect(saveSpy).not.toHaveBeenCalled();
+    } finally {
+      saveSpy.mockRestore();
+    }
+  });
+
+  it('rejects invalid backups when retrieving import counts', () => {
+    expect(() => storageService.getImportCounts(JSON.stringify({}))).toThrow('Invalid');
+  });
+
+  it('preserves an existing Gemini API key when an exported backup has a blank key', () => {
+    const existing = createEmptyState();
+    existing.profile.geminiApiKey = 'existing-key';
+    const imported = storageService.importJson(storageService.exportJson(existing));
+    const restored = preserveExistingGeminiApiKey(imported, existing);
+
+    expect(imported.profile.geminiApiKey).toBe('');
+    expect(restored.profile.geminiApiKey).toBe('existing-key');
+  });
+
+  it('preserves workout history and an active workout during onboarding', () => {
+    const existing = createEmptyState();
+    existing.workouts.push({
+      id: 'workout-1',
+      date: '2026-01-01',
+      routineId: 'routine-1',
+      routineName: 'Workout',
+      startedAt: '2026-01-01T08:00:00Z',
+      finishedAt: '2026-01-01T09:00:00Z',
+      durationSec: 3600,
+      totalVolumeKg: 0,
+      totalSets: 0,
+      exercises: [],
+    });
+    existing.activeWorkout = {
+      id: 'active-1',
+      routineId: 'custom_existing',
+      routineName: 'Existing Routine',
+      startedAt: '2026-01-01T08:00:00Z',
+      exercises: [],
+      notes: '',
+    };
+    existing.routines.push({
+      id: 'custom_existing',
+      name: 'Existing Routine',
+      tag: 'Custom',
+      splitType: 'custom',
+      estimatedMinutes: 30,
+      exercises: [],
+    });
+    existing.profile.geminiApiKey = 'existing-key';
+
+    const updated = completeOnboardingState(existing, {
+      name: 'Updated Athlete',
+      age: 25,
+      sex: 'male',
+      weightKg: 70,
+      weightUnit: 'kg',
+      heightCm: 175,
+      heightUnit: 'cm',
+      goal: 'hypertrophy',
+      activityLevel: 'moderate',
+      split: 'ppl',
+      reminderTone: 'hinglish_funny',
+      wearableEnabled: false,
+      defaultRestSec: 90,
+      geminiApiKey: '',
+    });
+
+    expect(updated.workouts).toEqual(existing.workouts);
+    expect(updated.activeWorkout).toEqual(existing.activeWorkout);
+    expect(updated.routines).toEqual(existing.routines);
+    expect(updated.profile.geminiApiKey).toBe('existing-key');
+  });
+
+  it('does not load or save demo data when storage saving is blocked', () => {
+    const loadDemoData = vi.fn(() => storageService.loadDemoData());
+
+    expect(loadDemoDataIfStorageIsSafe(true, loadDemoData)).toBeNull();
+    expect(loadDemoData).not.toHaveBeenCalled();
   });
 });

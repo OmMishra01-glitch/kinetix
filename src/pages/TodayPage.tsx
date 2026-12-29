@@ -72,7 +72,10 @@ export const TodayPage: React.FC = () => {
   const suggestedRoutine =
     state.routines.find((r) => r.splitType === state.profile.split) ?? state.routines[0];
 
-  const todayMeals = state.meals.filter((m) => m.date === todayKey);
+  const todayMeals = useMemo(
+    () => state.meals.filter((m) => m.date === todayKey),
+    [state.meals, todayKey]
+  );
 
   return (
     <div className="space-y-5 animate-slide-up">

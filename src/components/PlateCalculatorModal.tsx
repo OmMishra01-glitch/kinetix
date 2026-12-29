@@ -84,9 +84,13 @@ export const PlateCalculatorModal: React.FC = () => {
             </label>
             <input
               type="number"
+              min={0}
               step={unit === 'kg' ? 2.5 : 5}
               value={targetWeight}
-              onChange={(e) => setTargetWeight(Math.max(0, Number(e.target.value)))}
+              onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber;
+                if (Number.isFinite(value) && value >= 0) setTargetWeight(value);
+              }}
               className="w-full mt-1 bg-transparent font-['Space_Grotesk'] text-2xl font-bold text-white outline-none"
             />
           </div>

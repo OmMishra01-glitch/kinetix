@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Check,
@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useIronPulse } from '../hooks/useIronPulseStore';
-import { useRestTimer } from '../hooks/useRestTimer';
+import { useRestTimerActions } from '../hooks/useRestTimer';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { EXERCISE_LIBRARY, MUSCLE_LABELS } from '../data/exercises';
 import {
@@ -39,7 +39,7 @@ export const WorkoutPage: React.FC = () => {
     openPlateCalc,
     showToast,
   } = useIronPulse();
-  const { startRestTimer } = useRestTimer();
+  const { startRestTimer } = useRestTimerActions();
 
   const unit = state.profile.weightUnit;
   const [subTab, setSubTab] = useState<'routines' | 'history'>('routines');
@@ -257,11 +257,27 @@ export const WorkoutPage: React.FC = () => {
 
       if (pickerMode?.kind === 'swap') {
         const swapIdx = pickerMode.exIdx;
+        const previousExercise = state.activeWorkout?.exercises[swapIdx];
+        const workoutId = state.activeWorkout?.id;
         updateActiveWorkout((prev) => ({
           ...prev,
           exercises: prev.exercises.map((ex, i) => (i === swapIdx ? newExercise : ex)),
         }));
-        showToast(`Swapped in ${template.name}`, 'success');
+        showToast(`Swapped in ${template.name}`, 'success', {
+          label: 'Undo',
+          onAction: () => {
+            if (!previousExercise || !workoutId) return;
+            updateActiveWorkout((prev) => {
+              if (prev.id !== workoutId) return prev;
+              return {
+                ...prev,
+                exercises: prev.exercises.map((ex, i) =>
+                  i === swapIdx ? previousExercise : ex
+                ),
+              };
+            });
+          },
+        });
       } else {
         updateActiveWorkout((prev) => ({
           ...prev,
@@ -452,19 +468,18 @@ export const WorkoutPage: React.FC = () => {
 
                         <input
                           type="number"
+                          min={0}
                           step={unit === 'kg' ? 2.5 : 5}
                           placeholder="0"
                           value={s.weightKg === 0 ? '' : kgToDisplay(s.weightKg, unit)}
-                          onChange={(e) =>
-                            updateSetField(
-                              exIdx,
-                              setIdx,
-                              'weightKg',
-                              e.target.value === ''
-                                ? 0
-                                : displayToKg(Math.max(0, Number(e.target.value)), unit)
-                            )
-                          }
+                          onChange={(e) => {
+                            const value = e.currentTarget.valueAsNumber;
+                            if (e.currentTarget.value === '') {
+                              updateSetField(exIdx, setIdx, 'weightKg', 0);
+                            } else if (Number.isFinite(value) && value >= 0) {
+                              updateSetField(exIdx, setIdx, 'weightKg', displayToKg(value, unit));
+                            }
+                          }}
                           className="w-full h-9 rounded-lg bg-[#141417] border border-white/[0.08] text-center text-sm font-bold text-white outline-none focus:border-[#C8F558]"
                         />
 
@@ -473,9 +488,12 @@ export const WorkoutPage: React.FC = () => {
                           min={0}
                           max={100}
                           value={s.reps}
-                          onChange={(e) =>
-                            updateSetField(exIdx, setIdx, 'reps', Math.max(0, Number(e.target.value)))
-                          }
+                          onChange={(e) => {
+                            const value = e.currentTarget.valueAsNumber;
+                            if (Number.isFinite(value) && value >= 0 && value <= 100) {
+                              updateSetField(exIdx, setIdx, 'reps', value);
+                            }
+                          }}
                           className="w-full h-9 rounded-lg bg-[#141417] border border-white/[0.08] text-center text-sm font-bold text-white outline-none focus:border-[#C8F558]"
                         />
 
@@ -590,8 +608,9 @@ export const WorkoutPage: React.FC = () => {
   // ========================
   // ROUTINE PICKER & HISTORY
   // ========================
-  const filteredRoutines = state.routines.filter(
-    (r) => splitFilter === 'all' || r.splitType === splitFilter
+  const filteredRoutines = useMemo(
+    () => state.routines.filter((r) => splitFilter === 'all' || r.splitType === splitFilter),
+    [state.routines, splitFilter]
   );
 
   return (
@@ -666,6 +685,23 @@ export const WorkoutPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredRoutines.length === 0 && (
+              <div className="surface-card p-8 text-center md:col-span-2">
+                <p className="text-sm text-zinc-300">
+                  {state.routines.length === 0
+                    ? 'No routines yet. Create one to start your training.'
+                    : 'No routines match this split.'}
+                </p>
+                <button
+                  onClick={() =>
+                    state.routines.length === 0 ? setBuilderOpen(true) : setSplitFilter('all')
+                  }
+                  className="pressable mt-3 rounded-xl bg-[#C8F558] px-4 py-2 text-xs font-bold text-[#0A0A0B]"
+                >
+                  {state.routines.length === 0 ? 'Create your first routine' : 'Show all routines'}
+                </button>
+              </div>
+            )}
             {filteredRoutines.map((routine: WorkoutRoutine) => (
               <div
                 key={routine.id}
@@ -722,8 +758,16 @@ export const WorkoutPage: React.FC = () => {
       ) : (
         <div className="space-y-3">
           {state.workouts.length === 0 ? (
-            <div className="surface-card p-8 text-center text-sm text-zinc-300">
-              No workouts logged yet. Start any routine above to begin your training history.
+            <div className="surface-card p-8 text-center">
+              <p className="text-sm text-zinc-300">
+                No workouts logged yet. Start a session to build your training history.
+              </p>
+              <button
+                onClick={() => setSubTab('routines')}
+                className="pressable mt-3 rounded-xl bg-[#C8F558] px-4 py-2 text-xs font-bold text-[#0A0A0B]"
+              >
+                Browse routines
+              </button>
             </div>
           ) : (
             state.workouts.slice(0, 14).map((w) => (

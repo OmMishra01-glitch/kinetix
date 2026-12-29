@@ -10,10 +10,10 @@ import {
   HeartPulse,
   LayoutDashboard,
   X,
-  Zap,
 } from 'lucide-react';
 import { NavTab } from '../types';
 import { useIronPulse } from '../hooks/useIronPulseStore';
+import { BrandLogo } from './BrandLogo';
 
 interface NavItem {
   id: NavTab;
@@ -67,13 +67,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClick={() => setActiveTab('today')}
             className="flex items-center gap-2.5 overflow-hidden text-left"
           >
-            <div className="w-9 h-9 rounded-xl bg-[#C8F558] flex items-center justify-center shrink-0 glow-lime">
-              <Zap className="w-5 h-5 text-[#0A0A0B] fill-[#0A0A0B]" />
-            </div>
+            <BrandLogo size={36} className="shrink-0 glow-lime" />
             {!collapsed && (
               <div className="min-w-0">
                 <div className="font-['Space_Grotesk'] font-bold text-base leading-none tracking-tight text-white">
-                  IronPulse <span className="text-[#C8F558]">AI</span>
+                  Kinetix
                 </div>
                 <div className="text-[11px] text-zinc-400 mt-1">Hybrid Athlete OS</div>
               </div>

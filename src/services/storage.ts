@@ -63,30 +63,39 @@ export function createEmptyState(
   };
 }
 
-function isValidStateShape(candidate: unknown): candidate is AppState {
-  if (!candidate || typeof candidate !== 'object') return false;
-  const d = candidate as Record<string, unknown>;
-  if (!Array.isArray(d.workouts) || !Array.isArray(d.meals)) return false;
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
-  const profile = d.profile as Record<string, unknown> | null | undefined;
-  if (profile != null) {
-    if (typeof profile !== 'object' || typeof profile.goal !== 'string' || profile.goal.trim() === '') {
-      return false;
-    }
+function isValidStateShape(c: unknown): c is AppState {
+  if (!isObj(c) || !isObj(c.profile) || !isObj(c.profile.targets)) return false;
+  const targets = c.profile.targets as Record<string, unknown>;
+  return (
+    typeof c.profile.goal === 'string' &&
+    c.profile.goal.trim() !== '' &&
+    ['calories', 'proteinG', 'carbsG', 'fatG', 'waterMl', 'steps'].every(
+      (k) => typeof targets[k] === 'number' && Number.isFinite(targets[k])
+    ) &&
+    [c.routines, c.workouts, c.meals].every(Array.isArray) &&
+    isObj(c.waterByDate) &&
+    isObj(c.stepsByDate)
+  );
+}
+
+function parseImportJson(rawJson: string): AppState {
+  const parsed = JSON.parse(rawJson) as { state?: unknown } | unknown;
+  const candidate =
+    parsed && typeof parsed === 'object' && 'state' in parsed
+      ? (parsed as { state: unknown }).state
+      : parsed;
+  if (!isValidStateShape(candidate)) {
+    throw new Error('Invalid Kinetix backup file. Make sure it was exported from Kinetix.');
   }
-
-  const targets = profile?.targets as Record<string, unknown> | null | undefined;
-  if (targets != null) {
-    const keys = ['calories', 'proteinG', 'carbsG', 'fatG'];
-    if (
-      typeof targets !== 'object' ||
-      !keys.every((k) => typeof targets[k] === 'number' && Number.isFinite(targets[k]))
-    ) {
-      return false;
-    }
-  }
-
-  return true;
+  return {
+    ...candidate,
+    wearableByDate: candidate.wearableByDate ?? {},
+    manualCheckInByDate: candidate.manualCheckInByDate ?? {},
+    notificationsEnabled: Boolean(candidate.notificationsEnabled),
+  };
 }
 
 /**
@@ -113,7 +122,7 @@ export const storageService = {
     try {
       const parsed = JSON.parse(raw) as unknown;
       if (!isValidStateShape(parsed)) {
-        throw new Error('Saved data did not match the expected IronPulse schema.');
+        throw new Error('Saved data did not match the expected Kinetix schema.');
       }
       return {
         state: {
@@ -178,23 +187,16 @@ export const storageService = {
     return JSON.stringify(sanitized, null, 2);
   },
 
-  importJson(rawJson: string): AppState {
-    const parsed = JSON.parse(rawJson) as { state?: unknown } | unknown;
-    const candidate =
-      parsed && typeof parsed === 'object' && 'state' in parsed
-        ? (parsed as { state: unknown }).state
-        : parsed;
-    if (!isValidStateShape(candidate)) {
-      throw new Error('Invalid IronPulse backup file. Make sure it was exported from IronPulse AI.');
-    }
-    const normalized: AppState = {
-      ...candidate,
-      wearableByDate: candidate.wearableByDate ?? {},
-      manualCheckInByDate: candidate.manualCheckInByDate ?? {},
-      notificationsEnabled: Boolean(candidate.notificationsEnabled),
+  getImportCounts(rawJson: string): { workoutCount: number; mealCount: number } {
+    const imported = this.importJson(rawJson);
+    return {
+      workoutCount: imported.workouts.length,
+      mealCount: imported.meals.length,
     };
-    this.save(normalized);
-    return normalized;
+  },
+
+  importJson(rawJson: string): AppState {
+    return parseImportJson(rawJson);
   },
 
   clear(): void {

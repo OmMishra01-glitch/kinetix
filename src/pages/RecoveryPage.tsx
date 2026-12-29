@@ -51,6 +51,7 @@ export const RecoveryPage: React.FC = () => {
     reRunOnboardingKeepHistory,
     importBackupJson,
     showToast,
+    setActiveTab,
   } = useIronPulse();
 
   const wearable = state.wearableByDate[todayKey];
@@ -66,6 +67,12 @@ export const RecoveryPage: React.FC = () => {
     String(Math.round(kgToDisplay(state.profile.weightKg, state.profile.weightUnit) * 10) / 10)
   );
   const [confirmAction, setConfirmAction] = useState<'reset' | 'onboarding' | 'demo' | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    rawJson: string;
+    workoutCount: number;
+    mealCount: number;
+  } | null>(null);
+  const hasLoggedWorkouts = state.workouts.length > 0;
 
   const hrvTrend = useMemo(() => {
     return Object.values(state.wearableByDate)
@@ -105,7 +112,7 @@ export const RecoveryPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ironpulse-backup-${todayKey}.json`;
+    a.download = `kinetix-backup-${todayKey}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Backup JSON exported!', 'success');
@@ -117,7 +124,8 @@ export const RecoveryPage: React.FC = () => {
     if (!file) return;
     try {
       const text = await file.text();
-      importBackupJson(text);
+      const counts = storageService.getImportCounts(text);
+      setPendingImport({ rawJson: text, ...counts });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Failed to import backup JSON.',
@@ -467,11 +475,33 @@ export const RecoveryPage: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <span className="px-2 py-0.5 rounded-full bg-[#C8F558]/15 text-[#C8F558]">Fresh</span>
+            <span
+              className={`px-2 py-0.5 rounded-full ${
+                hasLoggedWorkouts
+                  ? 'bg-[#C8F558]/15 text-[#C8F558]'
+                  : 'bg-white/[0.08] text-zinc-300'
+              }`}
+            >
+              {hasLoggedWorkouts ? 'Fresh' : 'No Data'}
+            </span>
             <span className="px-2 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#F59E0B]">Recovering</span>
             <span className="px-2 py-0.5 rounded-full bg-[#F43F5E]/15 text-[#F43F5E]">Fatigued</span>
           </div>
         </div>
+
+        {!hasLoggedWorkouts && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0A0A0B]/70 p-4">
+            <p className="text-sm text-zinc-300">
+              Log a workout to build your muscle recovery estimates.
+            </p>
+            <button
+              onClick={() => setActiveTab('workout')}
+              className="pressable rounded-xl bg-[#C8F558] px-3 py-2 text-xs font-bold text-[#0A0A0B]"
+            >
+              Start a workout
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {muscleReadiness.map((m) => {
@@ -494,18 +524,25 @@ export const RecoveryPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${st.badge}`}>
-                      {st.label}
+                    <span
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                        hasLoggedWorkouts ? st.badge : 'bg-white/[0.08] text-zinc-300 border-white/[0.12]'
+                      }`}
+                    >
+                      {hasLoggedWorkouts ? st.label : 'No Data'}
                     </span>
                     <div className="font-['Space_Grotesk'] font-bold text-sm text-white mt-0.5">
-                      {m.readinessPct}%
+                      {hasLoggedWorkouts ? `${m.readinessPct}%` : '—'}
                     </div>
                   </div>
                 </div>
                 <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${m.readinessPct}%`, backgroundColor: st.bar }}
+                    style={{
+                      width: hasLoggedWorkouts ? `${m.readinessPct}%` : '0%',
+                      backgroundColor: hasLoggedWorkouts ? st.bar : '#52525B',
+                    }}
                   />
                 </div>
               </div>
@@ -532,9 +569,20 @@ export const RecoveryPage: React.FC = () => {
             <div className="flex gap-2">
               <input
                 type="number"
+                min={state.profile.weightUnit === 'kg' ? 35 : 77}
+                max={state.profile.weightUnit === 'kg' ? 220 : 485}
                 step={0.5}
                 value={weightDraft}
-                onChange={(e) => setWeightDraft(e.target.value)}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  const numericValue = Number(value);
+                  if (
+                    value === '' ||
+                    (Number.isFinite(numericValue) && numericValue > 0)
+                  ) {
+                    setWeightDraft(value);
+                  }
+                }}
                 className="flex-1 px-3 py-2 rounded-xl bg-[#141417] border border-white/[0.08] text-sm font-bold text-white outline-none focus:border-[#C8F558]"
               />
               <button
@@ -733,6 +781,22 @@ export const RecoveryPage: React.FC = () => {
         onConfirm={() => {
           setConfirmAction(null);
           resetAllData();
+        }}
+      />
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="Replace Existing Data?"
+        description={
+          pendingImport
+            ? `Replace ${state.workouts.length} workouts and ${state.meals.length} meals with ${pendingImport.workoutCount} workouts and ${pendingImport.mealCount} meals?`
+            : ''
+        }
+        confirmLabel="Replace Data"
+        onCancel={() => setPendingImport(null)}
+        onConfirm={() => {
+          if (!pendingImport) return;
+          setPendingImport(null);
+          importBackupJson(pendingImport.rawJson);
         }}
       />
     </div>

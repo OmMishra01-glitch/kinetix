@@ -21,6 +21,7 @@ import {
 } from '../types';
 import { useIronPulse } from '../hooks/useIronPulseStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { BrandLogo } from '../components/BrandLogo';
 import {
   calculateDailyTargets,
   cmToFtIn,
@@ -68,7 +69,7 @@ const TONES: { id: ReminderTone; label: string; sample: string }[] = [
 ];
 
 export const OnboardingPage: React.FC = () => {
-  const { completeOnboarding, loadDemoData, state } = useIronPulse();
+  const { completeOnboarding, loadDemoData, state, corruptionWarning } = useIronPulse();
   const [confirmDemoOpen, setConfirmDemoOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -135,12 +136,10 @@ export const OnboardingPage: React.FC = () => {
       <div className="max-w-xl w-full mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#C8F558] flex items-center justify-center glow-lime">
-              <Zap className="w-5 h-5 text-[#0A0A0B] fill-[#0A0A0B]" />
-            </div>
+            <BrandLogo size={40} className="shrink-0 glow-lime" />
             <div>
               <div className="font-['Space_Grotesk'] font-bold text-lg leading-none">
-                IronPulse <span className="text-[#C8F558]">AI</span>
+                Kinetix
               </div>
               <div className="text-xs text-zinc-400 mt-1">Dynamic Target Calibration</div>
             </div>
@@ -148,6 +147,7 @@ export const OnboardingPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={Boolean(corruptionWarning && corruptionWarning.toLowerCase().includes('paused'))}
               onClick={() => {
                 const hasData =
                   Boolean(state.activeWorkout) ||
@@ -215,7 +215,10 @@ export const OnboardingPage: React.FC = () => {
                     min={14}
                     max={90}
                     value={age}
-                    onChange={(e) => setAge(Number(e.target.value))}
+                    onChange={(e) => {
+                      const value = e.currentTarget.valueAsNumber;
+                      if (Number.isFinite(value) && value >= 14 && value <= 90) setAge(value);
+                    }}
                     className="w-full mt-1.5 px-4 py-3 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-white font-semibold outline-none focus:border-[#C8F558]"
                   />
                 </div>
@@ -259,9 +262,13 @@ export const OnboardingPage: React.FC = () => {
                 </div>
                 <input
                   type="number"
+                  min={0.1}
                   step={0.5}
                   value={weightInput}
-                  onChange={(e) => setWeightInput(Number(e.target.value))}
+                  onChange={(e) => {
+                    const value = e.currentTarget.valueAsNumber;
+                    if (Number.isFinite(value) && value > 0) setWeightInput(value);
+                  }}
                   className="w-full mt-1.5 px-4 py-3 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-white font-semibold outline-none focus:border-[#C8F558]"
                 />
               </div>
@@ -287,8 +294,15 @@ export const OnboardingPage: React.FC = () => {
                 {heightUnit === 'cm' ? (
                   <input
                     type="number"
+                    min={120}
+                    max={230}
                     value={heightCm}
-                    onChange={(e) => setHeightCm(Number(e.target.value))}
+                    onChange={(e) => {
+                      const value = e.currentTarget.valueAsNumber;
+                      if (Number.isFinite(value) && value >= 120 && value <= 230) {
+                        setHeightCm(value);
+                      }
+                    }}
                     className="w-full mt-1.5 px-4 py-3 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-white font-semibold outline-none focus:border-[#C8F558]"
                   />
                 ) : (
@@ -299,7 +313,12 @@ export const OnboardingPage: React.FC = () => {
                         min={4}
                         max={7}
                         value={ftIn.feet}
-                        onChange={(e) => setHeightCm(ftInToCm(Number(e.target.value), ftIn.inches))}
+                        onChange={(e) => {
+                          const value = e.currentTarget.valueAsNumber;
+                          if (Number.isFinite(value) && value >= 4 && value <= 7) {
+                            setHeightCm(ftInToCm(value, ftIn.inches));
+                          }
+                        }}
                         className="w-full px-4 py-3 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-white font-semibold outline-none focus:border-[#C8F558]"
                       />
                       <span className="absolute right-3 top-3.5 text-xs text-zinc-500">ft</span>
@@ -310,7 +329,12 @@ export const OnboardingPage: React.FC = () => {
                         min={0}
                         max={11}
                         value={ftIn.inches}
-                        onChange={(e) => setHeightCm(ftInToCm(ftIn.feet, Number(e.target.value)))}
+                        onChange={(e) => {
+                          const value = e.currentTarget.valueAsNumber;
+                          if (Number.isFinite(value) && value >= 0 && value <= 11) {
+                            setHeightCm(ftInToCm(ftIn.feet, value));
+                          }
+                        }}
                         className="w-full px-4 py-3 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-white font-semibold outline-none focus:border-[#C8F558]"
                       />
                       <span className="absolute right-3 top-3.5 text-xs text-zinc-500">in</span>
@@ -533,7 +557,7 @@ export const OnboardingPage: React.FC = () => {
             onClick={handleFinish}
             className="pressable flex-1 py-3.5 rounded-2xl bg-[#C8F558] text-[#0A0A0B] font-bold flex items-center justify-center gap-2 glow-lime"
           >
-            Launch IronPulse AI <Zap className="w-4 h-4 fill-[#0A0A0B]" />
+            Launch Kinetix <Zap className="w-4 h-4 fill-[#0A0A0B]" />
           </button>
         )}
       </div>

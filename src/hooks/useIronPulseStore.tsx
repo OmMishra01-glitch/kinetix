@@ -22,7 +22,7 @@ import {
   getLastSessionSetsForExercise,
   getLocalDateKey,
 } from '../services/calculations';
-import { useRestTimer } from './useRestTimer';
+import { useRestTimerActions } from './useRestTimer';
 
 const VALID_TABS: NavTab[] = ['today', 'workout', 'fuel', 'consistency', 'recovery'];
 
@@ -30,6 +30,48 @@ function readTabFromHash(): NavTab {
   if (typeof window === 'undefined') return 'today';
   const raw = window.location.hash.replace(/^#/, '').toLowerCase() as NavTab;
   return VALID_TABS.includes(raw) ? raw : 'today';
+}
+
+export function completeOnboardingState(
+  prev: AppState,
+  profileData: Omit<UserProfile, 'targets' | 'onboardingCompleted' | 'createdAt'>
+): AppState {
+  const targets = calculateDailyTargets({
+    weightKg: profileData.weightKg,
+    heightCm: profileData.heightCm,
+    age: profileData.age,
+    sex: profileData.sex,
+    goal: profileData.goal,
+    activityLevel: profileData.activityLevel,
+  });
+  return {
+    ...prev,
+    profile: {
+      ...prev.profile,
+      ...profileData,
+      targets,
+      onboardingCompleted: true,
+      createdAt: prev.profile.createdAt || getLocalDateKey(),
+      geminiApiKey: prev.profile.geminiApiKey,
+    },
+  };
+}
+
+export function loadDemoDataIfStorageIsSafe(
+  blockSaving: boolean,
+  loadDemoData: () => AppState
+): AppState | null {
+  return blockSaving ? null : loadDemoData();
+}
+
+export function preserveExistingGeminiApiKey(imported: AppState, prev: AppState): AppState {
+  return {
+    ...imported,
+    profile: {
+      ...imported.profile,
+      geminiApiKey: imported.profile.geminiApiKey || prev.profile.geminiApiKey,
+    },
+  };
 }
 
 interface IronPulseContextValue {
@@ -103,7 +145,7 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [plateCalcInitialWeight, setPlateCalcInitialWeight] = useState(60);
 
-  const { stopRestTimer } = useRestTimer();
+  const { stopRestTimer } = useRestTimerActions();
 
   // Persist every state change cleanly unless corruption backup failed
   useEffect(() => {
@@ -229,39 +271,22 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   // Clean empty state for real users — NEVER seeds fake workouts, meals, or 100kg lifts!
-    const completeOnboarding = useCallback(
+  const completeOnboarding = useCallback(
     (profileData: Omit<UserProfile, 'targets' | 'onboardingCompleted' | 'createdAt'>) => {
-      setState((prev) => {
-        const targets = calculateDailyTargets({
-          weightKg: profileData.weightKg,
-          heightCm: profileData.heightCm,
-          age: profileData.age,
-          sex: profileData.sex,
-          goal: profileData.goal,
-          activityLevel: profileData.activityLevel,
-        });
-        return {
-          ...prev,
-          profile: {
-            ...prev.profile,
-            ...profileData,
-            targets,
-            onboardingCompleted: true,
-            createdAt: prev.profile.createdAt || getLocalDateKey(),
-          },
-        };
-      });
+      setState((prev) => completeOnboardingState(prev, profileData));
       setActiveTab('today');
       showToast(`Welcome, ${profileData.name}! Your clean profile is ready.`, 'success');
     },
     [setActiveTab, showToast]
   );
   const loadDemoData = useCallback(() => {
-    if (blockSavingRef.current) {
+    const fresh = loadDemoDataIfStorageIsSafe(blockSavingRef.current, () =>
+      storageService.loadDemoData(true)
+    );
+    if (!fresh) {
       showToast('Auto-save is paused due to a storage backup issue. Resolve recovery first.', 'error');
       return;
     }
-    const fresh = storageService.loadDemoData(true);
     setState(fresh);
     stopRestTimer();
     setActiveTab('today');
@@ -287,13 +312,7 @@ export const IronPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const importBackupJson = useCallback(
     (rawJson: string) => {
       const imported = storageService.importJson(rawJson);
-      setState((prev) => ({
-        ...imported,
-        profile: {
-          ...imported.profile,
-          geminiApiKey: imported.profile.geminiApiKey || prev.profile.geminiApiKey,
-        },
-      }));
+      setState((prev) => preserveExistingGeminiApiKey(imported, prev));
       stopRestTimer();
       blockSavingRef.current = false;
     setCorruptionWarning(null);

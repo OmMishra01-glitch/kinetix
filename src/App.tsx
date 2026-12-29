@@ -1,16 +1,41 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { RestTimerProvider } from './hooks/useRestTimer';
 import { IronPulseProvider, useIronPulse } from './hooks/useIronPulseStore';
 import { AppShell } from './components/AppShell';
 import { ToastContainer } from './components/ToastContainer';
 import { RestTimerFloating } from './components/RestTimerFloating';
-import { PlateCalculatorModal } from './components/PlateCalculatorModal';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { TodayPage } from './pages/TodayPage';
-import { WorkoutPage } from './pages/WorkoutPage';
-import { FuelPage } from './pages/FuelPage';
-import { ConsistencyPage } from './pages/ConsistencyPage';
-import { RecoveryPage } from './pages/RecoveryPage';
+
+const OnboardingPage = lazy(() =>
+  import('./pages/OnboardingPage').then((module) => ({ default: module.OnboardingPage }))
+);
+const TodayPage = lazy(() =>
+  import('./pages/TodayPage').then((module) => ({ default: module.TodayPage }))
+);
+const WorkoutPage = lazy(() =>
+  import('./pages/WorkoutPage').then((module) => ({ default: module.WorkoutPage }))
+);
+const FuelPage = lazy(() =>
+  import('./pages/FuelPage').then((module) => ({ default: module.FuelPage }))
+);
+const ConsistencyPage = lazy(() =>
+  import('./pages/ConsistencyPage').then((module) => ({ default: module.ConsistencyPage }))
+);
+const RecoveryPage = lazy(() =>
+  import('./pages/RecoveryPage').then((module) => ({ default: module.RecoveryPage }))
+);
+const PlateCalculatorModal = lazy(() =>
+  import('./components/PlateCalculatorModal').then((module) => ({
+    default: module.PlateCalculatorModal,
+  }))
+);
+
+const LoadingSkeleton: React.FC = () => (
+  <div role="status" aria-label="Loading page" className="space-y-4 animate-pulse">
+    <div className="h-8 w-48 rounded-xl bg-white/[0.08]" />
+    <div className="h-28 rounded-2xl bg-white/[0.06]" />
+    <div className="h-48 rounded-2xl bg-white/[0.06]" />
+  </div>
+);
 
 const IronPulseRouter: React.FC = () => {
   const { state, activeTab, corruptionWarning } = useIronPulse();
@@ -32,27 +57,30 @@ const IronPulseRouter: React.FC = () => {
     return (
       <>
         {warningBanner}
-        <OnboardingPage />
+        <Suspense fallback={<LoadingSkeleton />}>
+          <OnboardingPage />
+        </Suspense>
         <ToastContainer />
       </>
     );
   }
 
   return (
-    <>
-      {warningBanner}
-      <AppShell>
-      {activeTab === 'today' && <TodayPage />}
-      {activeTab === 'workout' && <WorkoutPage />}
-      {activeTab === 'fuel' && <FuelPage />}
-      {activeTab === 'consistency' && <ConsistencyPage />}
-      {activeTab === 'recovery' && <RecoveryPage />}
+    <AppShell>
+      <Suspense fallback={<LoadingSkeleton />}>
+        {activeTab === 'today' && <TodayPage />}
+        {activeTab === 'workout' && <WorkoutPage />}
+        {activeTab === 'fuel' && <FuelPage />}
+        {activeTab === 'consistency' && <ConsistencyPage />}
+        {activeTab === 'recovery' && <RecoveryPage />}
+      </Suspense>
 
       <RestTimerFloating />
-      <PlateCalculatorModal />
+      <Suspense fallback={null}>
+        <PlateCalculatorModal />
+      </Suspense>
       <ToastContainer />
     </AppShell>
-    </>
   );
 };
 

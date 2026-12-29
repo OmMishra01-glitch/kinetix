@@ -37,6 +37,18 @@ const OIL_OPTIONS: { id: OilLevel; label: string; desc: string }[] = [
   { id: 'heavy', label: 'Restaurant-Heavy', desc: `+${OIL_FAT_DELTA_G.heavy}g oil (+${OIL_FAT_DELTA_G.heavy * 9} kcal)` },
 ];
 
+const setNonNegativeInput = (
+  value: string,
+  setValue: React.Dispatch<React.SetStateAction<string>>
+) => {
+  if (value === '') {
+    setValue('');
+    return;
+  }
+  const numericValue = Number(value);
+  if (Number.isFinite(numericValue) && numericValue >= 0) setValue(value);
+};
+
 export const FuelPage: React.FC = () => {
   const { state, todayKey, todayNutrition, logMeal, deleteMeal, showToast, setActiveTab } =
     useIronPulse();
@@ -190,10 +202,18 @@ export const FuelPage: React.FC = () => {
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const kcal = Math.max(0, Math.round(Number(manualCalories) || 0));
-    const p = Math.max(0, Math.round(Number(manualProtein) || 0));
-    const c = Math.max(0, Math.round(Number(manualCarbs) || 0));
-    const f = Math.max(0, Math.round(Number(manualFat) || 0));
+    const values = [manualCalories, manualProtein, manualCarbs, manualFat].map((value) =>
+      value.trim() === '' ? 0 : Number(value)
+    );
+    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+      showToast('Enter zero or a positive number for each nutrition field.', 'warning');
+      return;
+    }
+    const [rawKcal, rawProtein, rawCarbs, rawFat] = values;
+    const kcal = Math.round(rawKcal);
+    const p = Math.round(rawProtein);
+    const c = Math.round(rawCarbs);
+    const f = Math.round(rawFat);
     const title = manualName.trim() || 'Custom Meal';
 
     if (kcal === 0 && p === 0 && c === 0 && f === 0) {
@@ -249,7 +269,10 @@ export const FuelPage: React.FC = () => {
     setScanSourceNote('Loaded meal preset — edit items, portion, or oil before logging.');
   };
 
-  const todayMeals = state.meals.filter((m) => m.date === todayKey);
+  const todayMeals = useMemo(
+    () => state.meals.filter((m) => m.date === todayKey),
+    [state.meals, todayKey]
+  );
   const { targets } = state.profile;
 
   return (
@@ -334,7 +357,7 @@ export const FuelPage: React.FC = () => {
                 type="number"
                 min={0}
                 value={manualCalories}
-                onChange={(e) => setManualCalories(e.target.value)}
+                onChange={(e) => setNonNegativeInput(e.target.value, setManualCalories)}
                 placeholder="Auto from macros"
                 className="w-full px-3 py-2 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-sm text-white outline-none focus:border-[#C8F558]"
               />
@@ -345,7 +368,7 @@ export const FuelPage: React.FC = () => {
                 type="number"
                 min={0}
                 value={manualProtein}
-                onChange={(e) => setManualProtein(e.target.value)}
+                onChange={(e) => setNonNegativeInput(e.target.value, setManualProtein)}
                 placeholder="0"
                 className="w-full px-3 py-2 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-sm text-white outline-none focus:border-[#C8F558]"
               />
@@ -356,7 +379,7 @@ export const FuelPage: React.FC = () => {
                 type="number"
                 min={0}
                 value={manualCarbs}
-                onChange={(e) => setManualCarbs(e.target.value)}
+                onChange={(e) => setNonNegativeInput(e.target.value, setManualCarbs)}
                 placeholder="0"
                 className="w-full px-3 py-2 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-sm text-white outline-none focus:border-[#C8F558]"
               />
@@ -367,7 +390,7 @@ export const FuelPage: React.FC = () => {
                 type="number"
                 min={0}
                 value={manualFat}
-                onChange={(e) => setManualFat(e.target.value)}
+                onChange={(e) => setNonNegativeInput(e.target.value, setManualFat)}
                 placeholder="0"
                 className="w-full px-3 py-2 rounded-xl bg-[#0A0A0B] border border-white/[0.08] text-sm text-white outline-none focus:border-[#C8F558]"
               />
@@ -591,9 +614,12 @@ export const FuelPage: React.FC = () => {
                             type="number"
                             min={0}
                             value={it.calories}
-                            onChange={(e) =>
-                              updateDetectedItem(idx, { calories: Math.max(0, Number(e.target.value)) })
-                            }
+                            onChange={(e) => {
+                              const value = e.currentTarget.valueAsNumber;
+                              if (Number.isFinite(value) && value >= 0) {
+                                updateDetectedItem(idx, { calories: value });
+                              }
+                            }}
                             className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#141417] border border-white/[0.1] text-xs text-white"
                           />
                         </label>
@@ -603,9 +629,12 @@ export const FuelPage: React.FC = () => {
                             type="number"
                             min={0}
                             value={it.protein_g}
-                            onChange={(e) =>
-                              updateDetectedItem(idx, { protein_g: Math.max(0, Number(e.target.value)) })
-                            }
+                            onChange={(e) => {
+                              const value = e.currentTarget.valueAsNumber;
+                              if (Number.isFinite(value) && value >= 0) {
+                                updateDetectedItem(idx, { protein_g: value });
+                              }
+                            }}
                             className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#141417] border border-white/[0.1] text-xs text-white"
                           />
                         </label>
@@ -615,9 +644,12 @@ export const FuelPage: React.FC = () => {
                             type="number"
                             min={0}
                             value={it.carbs_g}
-                            onChange={(e) =>
-                              updateDetectedItem(idx, { carbs_g: Math.max(0, Number(e.target.value)) })
-                            }
+                            onChange={(e) => {
+                              const value = e.currentTarget.valueAsNumber;
+                              if (Number.isFinite(value) && value >= 0) {
+                                updateDetectedItem(idx, { carbs_g: value });
+                              }
+                            }}
                             className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#141417] border border-white/[0.1] text-xs text-white"
                           />
                         </label>
@@ -627,9 +659,12 @@ export const FuelPage: React.FC = () => {
                             type="number"
                             min={0}
                             value={it.fat_g}
-                            onChange={(e) =>
-                              updateDetectedItem(idx, { fat_g: Math.max(0, Number(e.target.value)) })
-                            }
+                            onChange={(e) => {
+                              const value = e.currentTarget.valueAsNumber;
+                              if (Number.isFinite(value) && value >= 0) {
+                                updateDetectedItem(idx, { fat_g: value });
+                              }
+                            }}
                             className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#141417] border border-white/[0.1] text-xs text-white"
                           />
                         </label>
@@ -818,7 +853,23 @@ export const FuelPage: React.FC = () => {
         </div>
 
         {todayMeals.length === 0 ? (
-          <p className="text-xs text-zinc-400 py-6 text-center">No meals logged today yet.</p>
+          <div className="py-6 text-center">
+            <p className="text-sm text-zinc-300">No meals logged today yet.</p>
+            <div className="mt-3 flex justify-center gap-2">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="pressable rounded-xl bg-[#38BDF8] px-3 py-2 text-xs font-bold text-[#0A0A0B]"
+              >
+                Scan a meal
+              </button>
+              <button
+                onClick={() => setShowManualForm(true)}
+                className="pressable rounded-xl bg-white/[0.08] px-3 py-2 text-xs font-bold text-white"
+              >
+                Add manually
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="space-y-2.5">
             {todayMeals.map((m) => (
